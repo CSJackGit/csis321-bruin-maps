@@ -93,8 +93,10 @@ const BUILDINGS = {
   fell:        { name: "Fell House",             desc: 'Housing'},
   Morse:       { name: "Morse Athletic Fields",  desc: 'Athletic Fields'},
   thomas:      { name: "Thomas Center",          desc: 'Plant Services'},
-  holtan:      { name: "Holtan House",            desc: 'Housing'},
-  cole:        { name: "Cole House",              desc: 'Housing'},
+  holtan:      { name: "Holtan House",           desc: 'Housing'},
+  cole:        { name: "Cole House",             desc: 'Housing'},
+  pavilion:    { name: "Pavilion",               desc: 'Pavilion'},
+  centennial:  { name: "Centennial Tower",       desc: 'Centennial Tower'},
 };
 
 //Map build setup
