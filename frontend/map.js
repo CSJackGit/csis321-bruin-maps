@@ -223,6 +223,10 @@ function initPanZoom(svg)
 {
     // See https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener
 
+    svg.addEventListener('selectstart', e => {
+        e.preventDefault();
+    });
+    
     const viewbox = svg.viewBox.baseVal;
     const home = { x: viewbox.x, y: viewbox.y, w: viewbox.width, h: viewbox.height };
     const view = { ...home };
@@ -231,8 +235,11 @@ function initPanZoom(svg)
     // Converts the screen position that uses mouse coordinates to SVG coordinates
     const toSvg = (cx, cy) => {
         const r = svg.getBoundingClientRect();
-        const scale = Math.max(view.w / r.width, view.h / r.height);
-        return { x: view.x + (cx - r.left) * scale, y: view.y + (cy - r.top) * scale, scale };
+
+        return {
+            x: view.x + (cx - r.left) * (view.w / r.width),
+            y: view.y + (cy - r.top) * (view.h / r.height)
+        };
     };
 
     // Whenever the browser detects a zoom input, it executes the following
@@ -337,10 +344,13 @@ function initPanZoom(svg)
                 drag.moved = true;
             }
 
-            const scale = view.w / svg.getBoundingClientRect().width;
+            const rect = svg.getBoundingClientRect();
 
-            view.x -= dx * scale;
-            view.y -= dy * scale;
+            const scaleX = view.w / rect.width;
+            const scaleY = view.h / rect.height;
+
+            view.x -= dx * scaleX;
+            view.y -= dy * scaleY;
 
             drag.x = e.clientX;
             drag.y = e.clientY;
