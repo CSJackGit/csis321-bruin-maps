@@ -105,6 +105,9 @@ const mapBuild = {
     paths: {}
 }
 
+let routeStartKey = null;
+let routeEndKey = null;
+
 // LoadMap initializes the background canvas with information from the SVG
 async function loadMap() {
   const svgRes = await fetch('assets/campus.svg');
@@ -250,6 +253,169 @@ function buildMapbuild()
     });
 
     console.log('Map Graph:', mapBuild);    
+}
+
+function findShortestPath(startId, endId)
+{
+    const distances = {};
+    const previous = {};
+    const unVisited = new Set(Object.keys(mapBuild.nodes));
+
+    Object.keys(mapBuild.nodes).forEach(id =>{
+        distances[id] = Infinity;
+        previous[id] = null;
+    });
+
+    distances[startId] = 0;
+
+    while(unVisited.size > 0)
+    {
+        let current = null;
+
+        for(const id of unVisited)
+        {
+            if(current === null || distances[id] < distances[current]){
+                current = id;
+            }
+        }
+
+        if(current === null || distances[current] === Infinity){
+            break;
+        }
+
+        if(current === endId){
+            break;
+        }
+
+        unVisited.delete(current);
+
+        for(const connection of mapBuild.nodes[current].connections){
+
+            if(!unVisited.has(connection.node)){
+                continue;
+            }
+
+            const newDistance = distances[current] + connection.cost;
+
+            if(newDistance < distances[connection.node]){
+                distances[connection.node] = newDistance;
+                previous[connection.node] = {
+                    node: current,
+                    path: connection.path
+                };
+            }
+        }
+    }
+
+    if(distances[endId] === Infinity){
+        return null;
+    }
+
+    const route = [];
+
+    let current = endId;
+
+    while(current !== startId){
+        const step = previous[current];
+
+        if(!step){
+            return null;
+        }
+
+        route.unshift(step.path);
+        current = step.node;
+    }
+
+    return {
+        paths: route,
+        distance: distances[endId]
+    };
+}
+
+function getNearestNode(buildingKey){
+    const building = byKey[buildingKey];
+
+    if(!building){
+        return null;
+    }
+
+    const bounds = building.getBBox();
+
+    const center = {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2
+    };
+
+    let nearest = null;
+    let minDistance = Infinity;
+
+    Object.values(mapBuild.nodes).forEach(node =>{
+        const b = node.element.getBBox();
+
+        const nodeCenter = {
+            x: b.x + b.width / 2,
+            y: b.y + b.height / 2
+        };
+
+        const distance = Math.hypot(
+            center.x - nodeCenter.x,
+            center.y - nodeCenter.y
+        );
+
+        if(distance < minDistance){
+            minDistance = distance;
+            nearest = node.id;
+        }
+    });
+
+    return nearest;
+}
+
+function clearRouteHighlight(){
+    svg.querySelectorAll('.route-highlight').forEach(el => el.classList.remove('route-highlight'));
+
+    svg.querySelectorAll('.route-start, .route-end').forEach(el => el.classList.remove('route-start', 'route-end'));
+
+}
+
+function displayRoute(startKey, endKey){
+    clearRouteHighlight();
+
+    const startNode = getNearestNode(startKey);
+    const endNode = getNearestNode(endKey);
+
+    if(!startNode || !endNode){
+        return;
+    }
+
+    const result = findShortestPath(startNode, endNode);
+
+    if(!result) { 
+        return;
+    }
+
+    result.paths.forEach(pathId => {
+        const path = mapBuild.paths[pathId];
+
+        if(path){
+            path.element.style.setProperty(
+                'stroke',
+                '#1688ff',
+                'important'
+            );
+
+            path.element.style.setProperty(
+                'stroke-width',
+                '5',
+                'important'
+            );
+
+            path.element.classList.add('route-highlight');
+        }
+    });
+
+    byKey[startKey]?.classList.add('route-start');
+    byKey[endKey]?.classList.add('route-end');
 }
 
 
@@ -460,16 +626,57 @@ function initPanZoom(svg)
  * @param {*} svg input svg 
  */
 function initClicks(svg) {
-  svg.addEventListener('click', e => {
-    if (svg.dataset.dragged === 'true') { 
-        svg.dataset.dragged = 'false'; return;
-    }
-    const el = e.target.closest('.building, .path, .intersection');
-    if (el) 
-        selectBuilding(el.dataset.key);
-  });
-}
+    svg.addEventListener('click', e => {
 
+        if (svg.dataset.dragged === 'true') {
+            svg.dataset.dragged = 'false';
+            return;
+        }
+
+        
+        const el = e.target.closest('.building, .path, .intersection');
+
+        if (el) {
+            selectBuilding(el.dataset.key);
+        }
+
+      
+        const building = e.target.closest('.building');
+
+        if (!building)
+            return;
+
+        const key = building.dataset.key;
+
+        if (!key)
+            return;
+
+        
+        if (routeStartKey === null) {
+
+            clearRouteHighlight();
+
+            routeStartKey = key;
+
+            building.classList.add('route-start');
+
+            console.log('Route start:', BUILDINGS[key]?.name);
+
+            return;
+        }
+
+       
+        routeEndKey = key;
+
+        displayRoute(routeStartKey, routeEndKey);
+
+        console.log('Route destination:', BUILDINGS[key]?.name);
+
+       
+        routeStartKey = null;
+        routeEndKey = null;
+    });
+}
 /**
  * Marks a building as selected, clears the previous selection, can move to building
  * @param {*} key the name of the building, or key
