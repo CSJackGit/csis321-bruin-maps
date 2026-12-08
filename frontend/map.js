@@ -625,6 +625,7 @@ function initPanZoom(svg)
  * Handles selecting a building without it being a pan
  * @param {*} svg input svg 
  */
+
 function initClicks(svg) {
     svg.addEventListener('click', e => {
 
@@ -633,46 +634,33 @@ function initClicks(svg) {
             return;
         }
 
-        
-        const el = e.target.closest('.building, .path, .intersection');
-
-        if (el) {
-            selectBuilding(el.dataset.key);
-        }
-
-      
         const building = e.target.closest('.building');
 
-        if (!building)
-            return;
+        if (!building) return;
 
         const key = building.dataset.key;
 
-        if (!key)
-            return;
+        if (!key) return;
 
-        
+        // Highlight the selected building
+        selectBuilding(key);
+
+        // First building clicked
         if (routeStartKey === null) {
-
             clearRouteHighlight();
 
             routeStartKey = key;
-
             building.classList.add('route-start');
-
-            console.log('Route start:', BUILDINGS[key]?.name);
 
             return;
         }
 
-       
+        // Second building clicked: find and highlight shortest path
         routeEndKey = key;
 
         displayRoute(routeStartKey, routeEndKey);
 
-        console.log('Route destination:', BUILDINGS[key]?.name);
-
-       
+        // Reset so another pair can be selected
         routeStartKey = null;
         routeEndKey = null;
     });
