@@ -357,42 +357,18 @@ function findShortestPath(startId, endId)
     };
 }
 
-function getNearestNode(buildingKey){
+function getNearestNode(buildingKey) {
     const building = byKey[buildingKey];
+    if (!building) return null;
 
-    if(!building){
-        return null;
+    const center = centerInSvg(building);
+    let nearest = null, min = Infinity;
+
+    for (const node of Object.values(mapBuild.nodes)) {
+        const c = centerInSvg(node.element);
+        const d = Math.hypot(center.x - c.x, center.y - c.y);
+        if (d < min) { min = d; nearest = node.id; }
     }
-
-    const bounds = building.getBBox();
-
-    const center = {
-        x: bounds.x + bounds.width / 2,
-        y: bounds.y + bounds.height / 2
-    };
-
-    let nearest = null;
-    let minDistance = Infinity;
-
-    Object.values(mapBuild.nodes).forEach(node =>{
-        const b = node.element.getBBox();
-
-        const nodeCenter = {
-            x: b.x + b.width / 2,
-            y: b.y + b.height / 2
-        };
-
-        const distance = Math.hypot(
-            center.x - nodeCenter.x,
-            center.y - nodeCenter.y
-        );
-
-        if(distance < minDistance){
-            minDistance = distance;
-            nearest = node.id;
-        }
-    });
-
     return nearest;
 }
 
