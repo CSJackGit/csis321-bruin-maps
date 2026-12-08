@@ -168,8 +168,13 @@ function tagElements() {
     });
 
     // Temp fix for paths with no data
-    svg.querySelectorAll('[inkscape\\:label="Paths-nodata"] path').forEach(element => {
+    svg.querySelectorAll('[inkscape\\:label="Paths-nodata"] path').forEach((element, i) => {
         element.classList.add('path', 'nodata');
+        element.dataset.key = `nodata_${i}`;
+    });
+
+    svg.querySelectorAll('[inkscape\\:label^="intersection_"]').forEach(el => {
+        el.classList.add('intersection');
     });
 }
 
@@ -179,23 +184,23 @@ function buildMapbuild()
     mapBuild.paths = {};
 
     //Creating a system for path building
-    svg.querySelectorAll('.intersection').forEach(element => {
-
-        const id = element.getAttribute('inkscape:label').slice('intersection_'.length);
-
-        mapBuild.nodes[id] = {
-            id,
-            element,
-            connections: []
-        };
+    svg.querySelectorAll('.node').forEach(element => {
+        const id = element.getAttribute('inkscape:label').slice('node'.length);
+        mapBuild.nodes[id] = { id, element, connections: [] };
     });
 
-    svg.querySelectorAll('.path').forEach(element => {
+    svg.querySelectorAll('path[inkscape\\:label^="path"]').forEach((element, i) => {
 
-        const id = element.dataset.key;
+        let id = element.dataset.key;
+        if (!id || mapBuild.paths[id])
+        {
+            id = `${id || 'path'}_${i}`;
+        }
+        element.dataset.key = id;
+
         const length = element.getTotalLength();
-        const start = element.getPointAtLength(0);
-        const end = element.getPointAtLength(length);
+        const start = pointInSvg(element, element.getPointAtLength(0));
+        const end   = pointInSvg(element, element.getPointAtLength(length));
 
         function nearestNode(point)
         {
@@ -224,8 +229,8 @@ function buildMapbuild()
             return nearest;
         }
 
-        const from = nearestNode(start);
-        const to = nearestNode(end);
+        const from = nearestNodeTo(start);
+        const to = nearestNodeTo(end);
 
         if(!from || !to || from.id == to.id) return;
 
@@ -253,6 +258,26 @@ function buildMapbuild()
     });
 
     console.log('Map Graph:', mapBuild);    
+}
+
+function nearestNodeTo(pt) {
+    let best = null, min = Infinity;
+    for (const node of Object.values(mapBuild.nodes)) {
+        const c = centerInSvg(node.element);
+        const d = Math.hypot(pt.x - c.x, pt.y - c.y);
+        if (d < min) { min = d; best = node; }
+    }
+    return best;
+}
+
+function centerInSvg(el) {
+    const b = bboxInRoot(el);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+function pointInSvg(el, pt) {
+    const m = svg.getScreenCTM().inverse().multiply(el.getScreenCTM());
+    return new DOMPoint(pt.x, pt.y).matrixTransform(m);
 }
 
 function findShortestPath(startId, endId)
@@ -398,18 +423,6 @@ function displayRoute(startKey, endKey){
         const path = mapBuild.paths[pathId];
 
         if(path){
-            path.element.style.setProperty(
-                'stroke',
-                '#1688ff',
-                'important'
-            );
-
-            path.element.style.setProperty(
-                'stroke-width',
-                '5',
-                'important'
-            );
-
             path.element.classList.add('route-highlight');
         }
     });
